@@ -1,0 +1,119 @@
+# minishop: three backend services in three languages, four small Angular apps, and an nginx
+# gateway in front of them all.
+#
+#   browser -> gateway (nginx, PC port 80) -> login-web, products-web, orders-web, trace-web (Angular apps)
+#                                          -> user-service    (Python,  container port 8000, PC port 8001)
+#                                          -> product-service (Node.js, container port 3000, PC port 8002)
+#                                          -> order-service   (Java,    container port 8080, PC port 8003)
+#
+# All containers share one Docker network, where each service name works as a host name:
+# order-service reaches product-service at http://product-service:3000.
+name: minishop
+
+services:
+  # Python + FastAPI. Logs users in and signs JWT tokens.
+  user-service:
+    build: ./services/user-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Missing .env. Run ./deploy.sh up to create it}
+    ports:
+      # address on your PC : port on your PC : port inside the container
+      - "${BIND_ADDRESS:-127.0.0.1}:${USER_SERVICE_PORT:-8001}:8000"
+    healthcheck:
+      # Slim Python images have no curl or wget, so Python itself calls the health URL.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/users/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  # Node.js + Express. Products. Calls user-service in the trace chain.
+  product-service:
+    build: ./services/product-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Missing .env. Run ./deploy.sh up to create it}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Missing .env. Run ./deploy.sh up to create it}
+      USER_SERVICE_URL: http://user-service:8000
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PRODUCT_SERVICE_PORT:-8002}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/products/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  # Java + Spring Boot. Orders. Calls product-service.
+  order-service:
+    build: ./services/order-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Missing .env. Run ./deploy.sh up to create it}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Missing .env. Run ./deploy.sh up to create it}
+      PRODUCT_SERVICE_URL: http://product-service:3000
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${ORDER_SERVICE_PORT:-8003}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/orders/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s # the JVM takes a few seconds to start
+      start_interval: 2s
+
+  # The four Angular apps, one per page. Each is built and run on its own, like the backend services.
+  # They have no port on your PC: the gateway forwards /login/, /products/, ... to them.
+  login-web:
+    build: ./frontend/login
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+
+  products-web:
+    build: ./frontend/products
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+
+  orders-web:
+    build: ./frontend/orders
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+
+  trace-web:
+    build: ./frontend/trace
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+
+  # nginx gateway: the only door from your PC. Sends each path to an Angular app or a backend
+  # service (see gateway/nginx.conf).
+  gateway:
+    build: ./gateway
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${GATEWAY_PORT:-80}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s

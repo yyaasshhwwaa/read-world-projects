@@ -1,0 +1,5 @@
+# Python packages for user-service, with exact versions so every build installs the same thing.
+fastapi==0.165.0      # web framework
+uvicorn==0.55.0       # web server that runs the FastAPI app
+pyjwt==2.15.1         # create and check JWT login tokens
+argon2-cffi==25.1.0   # password hashing

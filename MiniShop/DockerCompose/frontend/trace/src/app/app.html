@@ -1,0 +1,39 @@
+<shop-nav app="trace" />
+
+<section>
+  <h2>Trace one request through every service <small>GET /api/orders/trace</small></h2>
+  <p class="hint">
+    nginx → order-service (Java) → product-service (Node.js) → user-service (Python). Each service
+    shows the headers it received, then passes your token and the request ID on to the next one.
+  </p>
+  @if (session.token()) {
+    <button (click)="runTrace()">Run trace</button>
+  } @else {
+    <p><a [href]="loginUrl">Log in</a> first: every service in the chain checks your token.</p>
+  }
+  @if (hops().length) {
+    <table>
+      <tr>
+        <th>Stop</th><th>Service</th><th>Host</th><th>X-Request-ID</th>
+        <th>Authorization</th><th>X-Forwarded-For</th><th>User-Agent</th>
+      </tr>
+      @for (hop of hops(); track $index) {
+        <tr>
+          <td>{{ $index + 1 }}</td>
+          <td><b>{{ hop.service }}</b><br /><small>{{ hop.runtime ?? hop.error }}</small></td>
+          <td>{{ hop.headersReceived?.['host'] }}</td>
+          <td><code>{{ hop.headersReceived?.['x-request-id'] }}</code></td>
+          <td><code>{{ hop.headersReceived?.['authorization'] }}</code></td>
+          <td>{{ hop.headersReceived?.['x-forwarded-for'] ?? '(not sent)' }}</td>
+          <td><small>{{ hop.headersReceived?.['user-agent'] }}</small></td>
+        </tr>
+      }
+    </table>
+    <details>
+      <summary>Full answer (JSON)</summary>
+      <pre>{{ trace() | json }}</pre>
+    </details>
+  }
+</section>
+
+<shop-call-log />

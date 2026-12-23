@@ -1,0 +1,13 @@
+# Always check files out with LF line endings. Windows CRLF endings break shell scripts
+# and config files that run inside Git Bash or inside Linux containers.
+* text=auto eol=lf
+*.sh text eol=lf
+
+# Binary files: never convert.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

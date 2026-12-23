@@ -1,0 +1,40 @@
+<shop-nav app="login" />
+
+<section>
+  <h2>Log in <small>POST /api/users/login → user-service (Python)</small></h2>
+  @if (session.claims(); as user) {
+    <p>Logged in as <b>{{ user.name }}</b>, role <b>{{ user.role }}</b>.</p>
+    <p class="hint">
+      Your token has three parts, separated by dots:
+      <span class="jwt-0">header</span>.<span class="jwt-1">payload</span>.<span class="jwt-2">signature</span>
+    </p>
+    <pre class="token">@for (part of tokenParts(); track $index) {@if ($index) {.}<span [class]="'jwt-' + $index">{{ part }}</span>}</pre>
+    <p class="hint">The payload, decoded here in the browser. Anyone can read it, but only user-service can sign it:</p>
+    <pre>{{ user | json }}</pre>
+    <p>
+      Go on to the <a href="/products/">Products</a>, <a href="/orders/">Orders</a> or
+      <a href="/trace/">Trace</a> page. Each one is a separate app that reads the same token.
+    </p>
+  } @else {
+    <form (submit)="$event.preventDefault(); login(username.value, password.value)">
+      <input #username placeholder="username" value="alice" autocomplete="username" />
+      <input #password type="password" placeholder="password" value="alice123" autocomplete="current-password" />
+      <button type="submit">Log in</button>
+    </form>
+    <p class="hint">Demo logins: alice / alice123 (role user) and admin / admin123 (role admin).</p>
+  }
+</section>
+
+<section>
+  <h2>Who am I? <small>GET /api/users/me → user-service (Python)</small></h2>
+  <p class="hint">
+    Sends your token to user-service, which checks its signature and expiry time and answers with
+    your account. Without a token you get 401.
+  </p>
+  <button (click)="whoAmI()">Ask user-service</button>
+  @if (me(); as account) {
+    <pre>{{ account | json }}</pre>
+  }
+</section>
+
+<shop-call-log />

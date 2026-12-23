@@ -1,0 +1,32 @@
+<shop-nav app="orders" />
+
+<section>
+  <h2>My orders <small>GET /api/orders → order-service (Java)</small></h2>
+  @if (!session.token()) {
+    <p><a [href]="loginUrl">Log in</a> to see your orders. The login page sends you back here afterwards.</p>
+  } @else {
+    @if (orders().length) {
+      <table>
+        <tr><th>Order</th><th>Product</th><th>Quantity</th><th>Total</th><th>Time</th></tr>
+        @for (order of orders(); track order.id) {
+          <tr>
+            <td>{{ order.id }}</td>
+            <td>{{ order.productName }}</td>
+            <td>{{ order.quantity }}</td>
+            <td>{{ order.total.toFixed(2) }}</td>
+            <td>{{ order.createdAt | date: 'mediumTime' }}</td>
+          </tr>
+        }
+      </table>
+    } @else if (loaded()) {
+      <p>No orders yet. Buy something on the <a href="/products/">Products</a> page.</p>
+    }
+    <button (click)="loadOrders()">Reload</button>
+    <p class="hint">
+      order-service reads your username from the token (the "sub" claim) and returns only your orders.
+      They are kept in memory, so restarting order-service empties the list.
+    </p>
+  }
+</section>
+
+<shop-call-log />
